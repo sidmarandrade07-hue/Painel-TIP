@@ -6,7 +6,8 @@
 <title>Painel TIP · Terminação Intensiva a Pasto</title>
 <!--
   =====================================================================
-  PAINEL TIP 2026 · versão 1.8 (27/11/2026) · Comparar TIPs: + @ produzidas e eficiência biológica, − bags e @ por tonelada
+  PAINEL TIP 2026 · versão 1.9 (01/12/2026) · guia Notas (duplo clique no logo) + BND + Consultar dia do trato
+  v1.8 (27/11/2026) · Comparar TIPs: + @ produzidas e eficiência biológica, − bags e @ por tonelada
   v1.7 FINAL (24/11/2026) · Status começa em Ativo ao abrir · singular "1 animal"
   v1.6.1 (24/11): quantidade de animais nas barras + período de abate corrigido
   v1.6 (24/11): ajustes do gerente: premissas da projeção, dias de cocho reais,
@@ -188,13 +189,26 @@
   .sit.ok{background:#e3f3e8;color:var(--verde)} .sit.at{background:#fff3df;color:#8a5a00} .sit.cr{background:#fde8e5;color:var(--vermelho)}
   table.mov td:nth-child(2),table.mov td:nth-child(3),table.mov td:nth-child(8),table.mov td:nth-child(9){text-align:left}
   @media (max-width:1150px){.kpis{grid-template-columns:repeat(3,1fr)} .g2,.g2b{grid-template-columns:1fr}}
+  /* ---------- v1.9: Consultar dia do trato + guia Notas ---------- */
+  .premLinha{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin-bottom:12px}
+  .premLinha>.prem{margin-bottom:0} #premissas{flex:1 1 900px;min-width:0} .diaTr{flex:0 1 270px}
+  .diaTr .pl{flex-direction:column;align-items:flex-start;gap:6px} .diaTr .aviso{color:#8a5a00;font-weight:700}
+  .diaTr input.alt{background:#fff6e3;border-color:var(--ambar)}
+  .logo{cursor:pointer;user-select:none}
+  .aba.notas{border-style:dashed}
+  .nLotes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .nLotes label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--borda);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;cursor:pointer;background:#fff}
+  .nLotes label.on{border-color:var(--azul);background:var(--azul4);color:var(--azul)}
+  .nLotes label small{font-weight:500;color:var(--sub)}
+  table.notas td,table.notas th{text-align:right} table.notas td:first-child,table.notas th:first-child{text-align:left}
+  table.notas th{cursor:default;white-space:normal;vertical-align:bottom;padding:8px 7px} table.notas td{padding:6px 7px} table.notas{font-size:12px} table.notas th{font-size:10px} .lib{color:var(--verde);font-weight:700} .nlib{color:var(--vermelho);font-weight:700}
 </style>
 </head>
 <body>
 
 <!-- ===== 2. CABEÇALHO: logo, título e selo de atualização ===== -->
 <header>
-  <div class="logo"><img src="Logo.png" alt="Jatobá" onerror="this.parentNode.style.display='none'"></div>
+  <div class="logo" id="logo" title="Jatobá"><img src="Logo.png" alt="Jatobá" onerror="this.style.display='none'"></div>
   <div class="titulos">
     <div class="eyebrow">Gestão Pecuária · TIP 2026</div>
     <h1>Painel TIP · Terminação Intensiva a Pasto</h1>
@@ -229,6 +243,7 @@
       <button class="aba" data-a="lotes">Lotes</button>
       <button class="aba" data-a="tips">Comparar TIPs</button>
       <button class="aba" data-a="estoque">Estoque</button>
+      <button class="aba notas esc" data-a="notas" id="btnNotas" title="Guia do escritório · duplo clique no logo para esconder">Notas</button>
       <div class="chips" id="chips"></div>
       <div class="dica">Clique em barras, fatias, células ou linhas para filtrar · clique de novo para desmarcar</div>
     </div>
@@ -271,6 +286,7 @@
   <!-- ===== 5. ABA TRATO E COCHO ===== -->
   <div id="abaTrato" class="esc">
     <!-- v1.6: PREMISSAS DA PROJEÇÃO (só nesta aba; valem para cartões, linha do tempo, projeção e previsão) -->
+    <div class="premLinha">
     <section class="prem" id="premissas">
       <div class="pl"><span class="pt">Premissas da projeção<span id="premSim" class="sim"></span></span>
         <label>GMD meta <input type="number" id="pGmd" step="0.01" min="0.1" max="3" style="width:64px"> kg/dia</label>
@@ -282,6 +298,13 @@
         <span class="fr" id="premFrase"></span></div>
       <div class="explica" id="exProj"></div>
     </section>
+    <!-- v1.9: CONSULTAR DIA DO TRATO (olha o passado; não mexe nas premissas, que projetam o futuro) -->
+    <section class="prem diaTr" id="diaTrato">
+      <div class="pl"><span class="pt">Consultar dia do trato</span>
+        <label><input type="date" id="pDia"> <button class="btn sec" id="diaReset" title="volta para o último dia lançado">↺ último dia</button></label>
+        <span id="diaTxt"></span></div>
+    </section>
+    </div>
     <section class="kpis k8" id="kpiTrato"></section>
     <section class="grade g2b">
       <!-- Consumo total de ração por dia -->
@@ -376,6 +399,28 @@
     <section class="grade g2e">
       <div class="card"><div class="cab"><div><h2>Composição por raça</h2><div class="cs">% dos animais que entraram em cada TIP · explica diferenças de peso e rendimento</div></div></div><div class="chart" id="cmpRaca"></div><div class="legenda" id="lgRaca"></div></div>
       <div class="card"><div class="cab"><div><h2>Composição por categoria</h2><div class="cs">% dos animais que entraram em cada TIP</div></div></div><div class="chart" id="cmpCat"></div><div class="legenda" id="lgCat"></div></div>
+    </section>
+  </div>
+
+  <!-- ===== 6d. GUIA NOTAS (v1.9) · escritório · abre com DUPLO CLIQUE no logo =====
+       Ajuda a emitir a NF-e (SEFAZ) para o frigorífico: lotes ativos marcados nas caixinhas,
+       animais no cocho, sexo, idade HOJE (data em que o painel foi aberto), faixas da GTA,
+       peso estimado e liberação para abate pela BND (arquivo da certificadora). -->
+  <div id="abaNotas" class="esc">
+    <section class="card" style="margin-bottom:12px">
+      <div class="cab"><div><h2>Lotes para a nota</h2><div class="cs" id="csNotas"></div></div>
+        <div style="display:flex;gap:6px"><button class="btn sec" id="nTodos">Marcar todos</button><button class="btn sec" id="nLimpar">Limpar</button></div></div>
+      <div class="nLotes" id="nLotes"></div>
+    </section>
+    <section class="kpis" id="kpiNotas"></section>
+    <section class="card" style="margin-bottom:12px">
+      <div class="cab"><div><h2>Por lote</h2><div class="cs" id="csNotasLote">animais no cocho dos lotes marcados · idade e liberação com base em hoje · peso estimado pelo GMD meta (o GMD real está no cartão e na dica da linha)</div></div><button class="btn sec" id="csvNotas">Exportar CSV</button></div>
+      <div class="tabwrap semlim"><table id="tabNotas" class="notas"></table></div>
+    </section>
+    <section class="card" style="margin-bottom:12px;max-width:760px">
+      <div class="cab"><div><h2>Quadro da GTA</h2><div class="cs" id="csGta">faixa etária × sexo dos lotes marcados</div></div>
+        <div style="display:flex;gap:6px;align-items:center"><div class="seg" id="segGta"><button data-m="lib" class="on">Só liberados</button><button data-m="todos">Todos</button></div><button class="btn sec" id="csvGta">Exportar CSV</button></div></div>
+      <div class="tabwrap semlim"><table id="tabGta" class="notas"></table></div>
     </section>
   </div>
 
@@ -492,6 +537,7 @@ let abatePer = 'tudo', abateDe = null, abateAte = null;   // v1.6: filtro de per
 let modoRitmo = 'pct', modoLotes = 'resumo', rankLado = 'melhores', modoComp = 'tip';
 let periodo = 'todos', aba = 'abate', modoIdade = 'pdf', modoRank = 'rend', intervalo = 1, ocultarFora = true;
 let ordemTab = { abate: ['n', -1], lotes: ['ordem', 1], prev: ['dataAlvo', 1] };
+let diaSel = null, notasSel = null, modoGta = 'lib';   // v1.9: dia do trato consultado · lotes marcados na guia Notas · quadro da GTA
 /* v1.5: o que é cada coluna (aparece passando o mouse no título) */
 const DESC = {
   abate: {
@@ -561,7 +607,8 @@ function preparar(d) {
       lote: L ? L.lote : local.replace(/^TIP 2026 /i, ''), status: L ? L.status : 'Encerrado', semLotes: !L, L,
       sit: a[1] || '', raca: normRaca(a[2]), cat: normCat(a[3]), venda, idadeM, idadeD: (nasc && venda) ? Math.round((venda - nasc) / DIA) : null,
       pv, pa, rend, rc: num(a[9]), gord: a[10] ? String(a[10]).trim() : null, pent: num(a[11]), gpd: num(a[13]), fonte: a[14] || '',
-      tip: a[15] ? String(a[15]).trim() : 'Sem TIP', ent: serialParaData(a[12]), hist: false
+      tip: a[15] ? String(a[15]).trim() : 'Sem TIP', ent: serialParaData(a[12]), hist: false,
+      nasc, sx: a[16] ? String(a[16]).trim().toUpperCase().charAt(0) : null, lib: serialParaData(a[17]), hil: a[18] == null ? null : String(a[18]).trim()   // v1.9
     };
     o.dias = (o.venda && o.ent) ? Math.round((o.venda - o.ent) / DIA) : null;
     return completar(o);
@@ -777,7 +824,7 @@ function barrasH(el, itens, { fmt = v => nf(v), sel = new Set(), onClick, corFn,
 }
 
 /* Linha / área no tempo */
-function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area = true, refTxt, altura = 240, barras = false } = {}) {
+function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area = true, refTxt, altura = 240, barras = false, marca = null } = {}) {
   if (pts.length < 2) return vazio(el, pts.length ? 'Só 1 dia no período' : undefined);
   const W = 640, H = altura, pl = 48, pb = 26, pt = 14, n = pts.length;
   const vals = pts.map(p => p.v), bruto = Math.max(...vals) * 1.1 || 1, passo = passoBonito(bruto / 4), mx = passo * Math.ceil(bruto / passo), mn = 0;
@@ -796,6 +843,7 @@ function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area =
     pts.forEach((p, i) => s += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="2.6" fill="${cor}" pointer-events="none"/><circle cx="${X(i)}" cy="${Y(p.v)}" r="11" fill="transparent" data-tip="${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}"/>`);
     s += `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="6" fill="${cor}" pointer-events="none"/>`;
   }
+  if (marca) { const im = pts.findIndex(p => +p.d === +marca); if (im >= 0) s += `<line x1="${X(im)}" x2="${X(im)}" y1="${pt}" y2="${H - pb}" stroke="var(--marinho)" stroke-width="1.4" stroke-dasharray="3 3"/><text x="${X(im) + (im > n * .8 ? -4 : 4)}" y="${pt + 9}" font-size="10" font-weight="700" fill="var(--marinho)" text-anchor="${im > n * .8 ? 'end' : 'start'}" stroke="#fff" stroke-width="3" paint-order="stroke">dia consultado ${fdc(marca)}</text>`; }
   const m = media(vals), ym = Y(m);
   s += `<line x1="${pl}" x2="${W}" y1="${ym}" y2="${ym}" stroke="var(--ambar)" stroke-dasharray="6 4" stroke-width="1.6"/><text x="${W - 4}" y="${ym - 6}" font-size="10.5" font-weight="700" fill="var(--ambar)" text-anchor="end" stroke="#fff" stroke-width="3" paint-order="stroke">média ${fmt(m)}${refTxt || ''}</text>`;
   el.innerHTML = singular(s + '</svg>'); ligarTips(el);
@@ -1168,8 +1216,10 @@ function renderTrato() {
   premissasUI();
   const T = filtrarTrato();
   const datas = [...new Set(T.map(t => +t.data))].sort((a, b) => a - b).map(x => new Date(x));
-  const ult = datas[datas.length - 1];
+  const ultLanc = datas[datas.length - 1];
+  const ult = diaSel || ultLanc, consult = !!diaSel;   // v1.9: dia consultado (padrão = último dia lançado)
   const doDia = d => T.filter(t => +t.data === +d);
+  diaUI(ult, ultLanc, consult, datas);
   const U = ult ? doDia(ult) : [];
   const kgU = U.reduce((s, t) => s + t.kg, 0), qU = U.filter(t => t.qtd > 0).reduce((s, t) => s + t.qtd, 0), kgUq = U.filter(t => t.qtd > 0).reduce((s, t) => s + t.kg, 0);
   let somaPV = 0, somaKgPV = 0; U.forEach(t => { const p = pesoProjetado(t.L, t.data); if (p && t.qtd > 0) { somaPV += t.qtd * p; somaKgPV += t.kg; } });
@@ -1183,13 +1233,13 @@ function renderTrato() {
   const P = prontos(lotesF.filter(L => L.status === 'Ativo')), tRec = E.areceber != null ? E.areceber / 1000 : null;
   const kp = [
     ['Lotes ativos', nf(lotesAtivos), `${nf(new Set(U.map(t => t.lote)).size)} lançados em ${fd(ult)}`],
-    ['Animais no trato', nf(qU), `último dia lançado (${fd(ult)})`],
+    ['Animais no trato', nf(qU), `${consult ? 'dia consultado' : 'último dia lançado'} (${fd(ult)})`],
     ['Dias de cocho', `${nf(media(AcN.map(a => a.dc)))} <small>dias</small>`, umLote ? `${esc(umLote)} · ${nf(AcN.length)} animais no cocho` : (abertaHa != null ? `${esc(tAt.tip)} aberta há ${nf(abertaHa)} dias` : ''), '',
       tipT('Dias de cocho do gado que está no cocho', [`Média: <b>${nf(media(AcN.map(a => a.dc)))} dias</b> · ${nf(AcN.length)} animais${AcN.length ? ` · de ${nf(Math.min(...AcN.map(a => a.dc)))} a ${nf(Math.max(...AcN.map(a => a.dc)))} dias` : ''}`,
         `Conta: último dia lançado (${fd(ULT)}) − pesagem de entrada de cada animal (dias reais)`, foraC ? `<span class=ta>⚠️ ${nf(foraC)} animais com mais de ${nf(DMAX)} dias (fora do padrão) não entram · ver aba Lotes</span>` : '',
         abertaHa != null ? `${esc(tAt.tip)} aberta desde ${fd(tAt.ini)} (${nf(abertaHa)} dias)` : '', rodL ? rodL.tip : '']), rodL ? rodL.txt : ''],
     ['Consumo do dia', `${nf(kgU)} <small>kg</small>`, `${nf(qU)} animais · ${fd(ult)}`, '', tipT('Consumo do dia', [`${nf(kgU)} kg = ${nf(kgU / saco, 2)} bags de ${nf(saco)} kg`, `${nf(new Set(U.map(t => t.lote)).size)} lotes lançados em ${fd(ult)}`])],
-    ['Ração por cabeça', `${nf(qU ? kgUq / qU : null, 2)} <small>kg/dia</small>`, 'último dia lançado', '', tipT('Ração por cabeça', [`${nf(kgUq)} kg ÷ ${nf(qU)} animais = <b>${nf(qU ? kgUq / qU : null, 2)} kg/cab/dia</b>`])],
+    ['Ração por cabeça', `${nf(qU ? kgUq / qU : null, 2)} <small>kg/dia</small>`, consult ? `dia consultado (${fd(ult)})` : 'último dia lançado', '', tipT('Ração por cabeça', [`${nf(kgUq)} kg ÷ ${nf(qU)} animais = <b>${nf(qU ? kgUq / qU : null, 2)} kg/cab/dia</b>`])],
     ['% do peso vivo', pc(somaPV ? somaKgPV / somaPV : null, 2), 'sobre o peso projetado', 'verde'],
     [P.d2 ? `Chegam a ${nf(pesoAlvo)} kg` : `Prontos (${nf(pesoAlvo)} kg)`, `${nf(P.n)} <small>animais</small>`, P.d2 ? `${P.d1 ? 'entre ' + fdc(P.d1) + ' e ' : 'até '}${fd(P.d2)} · ${nf(P.nLotes)} lotes · GMD ${nf(gmdDeL(null), 2)}` : `já atingiram hoje · preencha o período para projetar`, '',
       tipT(fraseProntos(P).replace(/^./, c => c.toUpperCase()), [`<b>${nf(P.n)} de ${nf(P.total)} animais no cocho</b> (sem os fora do padrão)`, 'Conta, animal por animal: peso de entrada + GMD × dias até a data ≥ peso-alvo',
@@ -1206,8 +1256,8 @@ function renderTrato() {
   /* --- Consumo total por dia (barras) e kg/cab/dia (linha) --- */
   const porDia = datas.map(d => { const R = doDia(d), Rq = R.filter(t => t.qtd > 0); const q = Rq.reduce((s, t) => s + t.qtd, 0); return { d, kg: R.reduce((s, t) => s + t.kg, 0), kc: q ? Rq.reduce((s, t) => s + t.kg, 0) / q : null, q }; });
   $('#csKgDia').textContent = `kg fornecidos · soma dos lotes filtrados · bags na dica (1 bag = ${nf(saco)} kg)`;
-  linha($('#chKgDia'), porDia.map(p => ({ d: p.d, v: p.kg, extra: `<br>${nf(p.kg / saco, 2)} bags de ${nf(saco)} kg · ${nf(p.q)} animais` })), { fmt: v => nf(v) + ' kg', fmtEixo: v => nf(v), barras: true });
-  linha($('#chKgCab'), porDia.filter(p => p.kc != null).map(p => ({ d: p.d, v: p.kc })), { fmt: v => nf(v, 2), fmtEixo: v => nf(v, 1), refTxt: ' kg/cab' });
+  linha($('#chKgDia'), porDia.map(p => ({ d: p.d, v: p.kg, extra: `<br>${nf(p.kg / saco, 2)} bags de ${nf(saco)} kg · ${nf(p.q)} animais` })), { fmt: v => nf(v) + ' kg', fmtEixo: v => nf(v), barras: true, marca: consult ? ult : null });
+  linha($('#chKgCab'), porDia.filter(p => p.kc != null).map(p => ({ d: p.d, v: p.kc })), { fmt: v => nf(v, 2), fmtEixo: v => nf(v, 1), refTxt: ' kg/cab', marca: consult ? ult : null });
 
   /* --- Variação de consumo por lote · v1.6: verde até ±tol, vermelho acima (alta ou queda), adaptação listrada --- */
   const tol = num(DADOS.params?.tol) || .14, adapt = premAdapt ?? DADAPT;
@@ -1220,7 +1270,7 @@ function renderTrato() {
       const L = LOTES.find(x => x.lote === l), R = realLote(L), entR = R && R.ent ? R.ent : null, diaLote = entR ? Math.round((ult - entR) / DIA) + 1 : null;
       let atual, ant, dica, iniAnt;
       if (intervalo === 1) {
-        const ds = [...new Set(T.filter(t => t.lote === l && t.qtd > 0).map(t => +t.data))].sort((a, b) => b - a); if (ds.length < 2) return null;
+        const ds = [...new Set(T.filter(t => t.lote === l && t.qtd > 0 && t.data <= ult).map(t => +t.data))].sort((a, b) => b - a); if (ds.length < 2) return null;
         atual = kcPeriodo(l, ds[0] - 1, ds[0]); ant = kcPeriodo(l, ds[1] - 1, ds[1]); iniAnt = new Date(ds[1]);
         const a1 = kgQ(l, ds[0] - 1, ds[0]), a0 = kgQ(l, ds[1] - 1, ds[1]);
         dica = [`${fd(new Date(ds[1]))} (dia anterior lançado): <b>${nf(ant, 2)} kg/cab/dia</b> (${nf(a0.kg)} kg ÷ ${nf(a0.q)} animais)`, `${fd(new Date(ds[0]))} (último dia lançado): <b>${nf(atual, 2)} kg/cab/dia</b> (${nf(a1.kg)} kg ÷ ${nf(a1.q)} animais)`];
@@ -1238,14 +1288,14 @@ function renderTrato() {
       return { k: l, rot: l, v, modo: Math.abs(v) > tol ? 'alto' : 'ok', tip: tipT(`${esc(l)} · ${sinal(v)}`, [...dica, `<span class=tn>Limite: ${pc(tol)} para mais ou para menos (PARAMETROS) · animal-dia = 1 animal comendo 1 dia</span>`, Math.abs(v) > tol ? `<span class=ta>⚠️ ${v > 0 ? 'subiu' : 'caiu'} mais que ${pc(tol)}: conferir o lançamento, a quantidade de animais ou o cocho</span>` : '', '<span class=tn>clique para filtrar o lote</span>']) };
     }).filter(Boolean).sort((a, b) => b.v - a.v);
   }
-  $('#csVar').textContent = `kg/cab/dia: ${intervalo === 1 ? 'último dia × dia anterior' : 'últimos ' + intervalo + ' dias × ' + intervalo + ' dias anteriores'} · verde = até ${pc(tol)} · vermelho = acima de ${pc(tol)} (para mais ou para menos) · listrado = em adaptação (${nf(adapt)} dias)`;
+  $('#csVar').textContent = `kg/cab/dia${consult ? ' · dia consultado ' + fd(ult) : ''}: ${intervalo === 1 ? (consult ? 'dia consultado' : 'último dia') + ' × dia anterior' : 'últimos ' + intervalo + ' dias × ' + intervalo + ' dias anteriores'} · verde = até ${pc(tol)} · vermelho = acima de ${pc(tol)} (para mais ou para menos) · listrado = em adaptação (${nf(adapt)} dias)`;
   barrasH($('#chVar'), itensV, { fmt: v => sinal(v), sel: F.lote, onClick: k => alternar('lote', k), centroZero: true, linhasRef: [tol, -tol],
     corFn: it => it.modo === 'adapt' ? 'url(#listra)' : it.modo === 'semhist' ? '#c9d3e3' : it.modo === 'alto' ? 'var(--vermelho)' : 'var(--verde)', tipFn: it => it.tip });
 
   /* --- % do peso vivo por lote no último dia --- */
   const itensPV = U.filter(t => t.qtd > 0).map(t => { const p = pesoProjetado(t.L, t.data); if (!p) return null; const pf = perfilLote(t.L), R = realLote(t.L), dd = Math.round((t.data - R.ent) / DIA);
     return { k: t.lote, rot: t.lote, n: t.qtd, v: t.kg / (t.qtd * p), tip: tipT(`${esc(t.lote)} · ${pc(t.kg / (t.qtd * p))} do peso vivo`, [`${fd(t.data)}: <b>${nf(t.kg / t.qtd, 2)} kg/cab/dia</b> (${nf(t.kg)} kg ÷ ${nf(t.qtd)} animais)`, `Peso projetado: <b>${nf(p, 1)} kg</b> = ${nf(R.pent, 1)} kg de entrada + ${nf(t.L.gmd, 2)} kg/dia × ${nf(dd)} dias`, pf ? pf.txt : '', '<span class=tn>Normal num TIP: perto de 2,00% · clique para filtrar o lote</span>']) }; }).filter(Boolean).sort((a, b) => b.v - a.v);
-  $('#csPv').textContent = `Último dia lançado (${fd(ult)}) · peso projetado = entrada real + GMD meta × dias`;
+  $('#csPv').textContent = `${consult ? 'Dia consultado' : 'Último dia lançado'} (${fd(ult)}) · peso projetado = entrada real + GMD meta × dias`;
   barrasH($('#chPv'), itensPV, { fmt: v => pc(v), sel: F.lote, onClick: k => alternar('lote', k), corFn: it => 'var(--azul)', tipFn: it => it.tip, nFn: it => it.n });
 
   /* --- Ganho estimado × real (lotes com animais abatidos) --- */
@@ -1953,6 +2003,100 @@ function renderEstoque() {
 }
 const DMOV = { data: 'Data do movimento (tblEstoque da ENTRADA_ESTOQUE).', tipo: 'Entrada NF, Remessa (start de uma entrega da compra; não é entrada), Saída / Consumo, Ajuste ou Contagem física.', doc: 'Número da nota fiscal ou do pedido.', kgNf: 'Peso que veio escrito na nota fiscal.', kgBal: 'Peso da carga na balança da fazenda.', dif: 'Kg balança − kg NF. Positivo = a carga chegou mais pesada que a nota; negativo = mais leve.', kg: 'Kg dos movimentos que não são NF (consumo, ajuste, contagem).', resp: 'Quem lançou o movimento.', obs: 'Observações do lançamento.' };
 
+/* =====================================================================
+   7.12d v1.9 · CONSULTAR DIA DO TRATO (aba Trato e cocho)
+   Mostra os cartões do dia, a variação (modo Dia) e o % do peso vivo do dia
+   escolhido. Projeção, linha do tempo e previsão continuam contando de hoje.
+   ===================================================================== */
+function diaUI(ult, ultLanc, consult, datas) {
+  const e = $('#pDia'), iso = d => d ? d.toISOString().slice(0, 10) : '';
+  if (document.activeElement !== e) e.value = iso(ult);
+  if (datas.length) { e.min = iso(datas[0]); e.max = iso(ultLanc); }
+  e.classList.toggle('alt', consult);
+  const lanc = datas.some(d => +d === +ult);
+  $('#diaTxt').innerHTML = !consult ? `<span class="tn">último dia lançado: ${fd(ultLanc)}</span>`
+    : lanc ? `<span class="tn">mostrando ${fd(ult)} · cartões, variação (Dia) e % PV · a projeção continua de hoje</span>`
+    : `<span class="aviso">⚠️ sem trato lançado em ${fd(ult)}</span>`;
+}
+
+/* =====================================================================
+   7.12e v1.9 · GUIA NOTAS (escritório) · duplo clique no logo abre/esconde
+   - Só lotes ATIVOS da LOTES; os filtros do topo não valem aqui.
+   - Idade e liberação SEMPRE com base em HOJE (data em que o painel foi aberto).
+   - Liberado = Data Liberação Abate (BND) até hoje. Sem Sisbov: o cruzamento
+     é feito na planilha/script; aqui chega só a data e o Hilton de cada animal.
+   ===================================================================== */
+const FAIXAS_GTA = ['0 a 12 meses', '13 a 24 meses', '25 a 36 meses', 'acima de 36 meses'];
+const faixaGta = m => m == null ? null : Math.floor(m) <= 12 ? FAIXAS_GTA[0] : Math.floor(m) <= 24 ? FAIXAS_GTA[1] : Math.floor(m) <= 36 ? FAIXAS_GTA[2] : FAIXAS_GTA[3];
+const hojeUTC = () => { const h = new Date(); return new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate())); };
+let ultimaTabelaNotas = null, ultimaTabelaGta = null;
+function renderNotas() {
+  const hoje = hojeUTC(), temBnd = !!(DADOS.bnd && DADOS.bnd.n), gR = gmdRealRecente();
+  const lotesAt = LOTES.filter(L => L.status === 'Ativo').sort((a, b) => a.ordem - b.ordem);
+  if (!notasSel) notasSel = new Set(lotesAt.map(L => L.lote));
+  [...notasSel].forEach(l => { if (!lotesAt.some(L => L.lote === l)) notasSel.delete(l); });
+  const doLote = L => ANIMAIS.filter(a => a.noCocho && a.L === L);
+  $('#nLotes').innerHTML = lotesAt.map(L => `<label class="${notasSel.has(L.lote) ? 'on' : ''}"><input type="checkbox" data-l="${esc(L.lote)}" ${notasSel.has(L.lote) ? 'checked' : ''} style="display:none">${esc(L.lote)} <small>${nf(doLote(L).length)}</small></label>`).join('');
+  $('#nLotes').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? notasSel.add(i.dataset.l) : notasSel.delete(i.dataset.l); render(); });
+  const bndTxt = temBnd ? `liberação pela BND: ${esc(DADOS.bnd.arquivo || '')}${DADOS.bnd.data ? ' (' + fd(serialParaData(DADOS.bnd.data)) + ')' : ''} · ${nf(DADOS.bnd.n)} animais no arquivo` : '<b style="color:var(--ambar)">sem arquivo da BND: salve o arquivo da certificadora na pasta TIP › BND</b>';
+  $('#csNotas').innerHTML = `Base: <b>hoje, ${fd(hoje)}</b> · ${bndTxt} · só lotes <b>Ativos</b> da LOTES (sobra de lote encerrado só aparece se o lote estiver Ativo ou se os animais forem reagrupados) · os filtros do topo não valem nesta guia`;
+  /* animal por animal */
+  const info = a => {
+    const m = a.nasc ? (hoje - a.nasc) / DIA / 30.4375 : null, g = a.L.gmd;
+    const pM = a.pent > 0 && a.ent ? a.pent + g * Math.max(0, (hoje - a.ent) / DIA) : null, pR = a.pent > 0 && a.ent && gR ? a.pent + gR * Math.max(0, (hoje - a.ent) / DIA) : null;
+    const st = !temBnd ? 'sem' : a.hil == null ? 'fora' : a.lib && a.lib <= hoje ? 'lib' : 'nlib';
+    return { a, m, fx: faixaGta(m), sx: a.sx === 'M' || a.sx === 'F' ? a.sx : '?', pM, pR, st };
+  };
+  const sel = lotesAt.filter(L => notasSel.has(L.lote)), todos = sel.flatMap(L => doLote(L).map(info));
+  const resumo = lista => {
+    const ids = lista.filter(x => x.m != null).map(x => x.m), pM = lista.filter(x => x.pM != null).map(x => x.pM), pR = lista.filter(x => x.pR != null).map(x => x.pR);
+    const fut = lista.filter(x => x.st === 'nlib'), datasF = agrupar(fut.filter(x => x.a.lib), x => fd(x.a.lib));
+    return { n: lista.length, m: lista.filter(x => x.sx === 'M').length, f: lista.filter(x => x.sx === 'F').length, semSx: lista.filter(x => x.sx === '?').length,
+      idade: media(ids), iMin: ids.length ? Math.min(...ids) : null, iMax: ids.length ? Math.max(...ids) : null, semNasc: lista.length - ids.length,
+      fx: FAIXAS_GTA.map(k => lista.filter(x => x.fx === k).length), lib: lista.filter(x => x.st === 'lib').length, nlib: fut.length, fora: lista.filter(x => x.st === 'fora').length,
+      prox: fut.filter(x => x.a.lib).reduce((mn, x) => !mn || x.a.lib < mn ? x.a.lib : mn, null), datasF,
+      hil: lista.filter(x => /^s/i.test(x.a.hil || '')).length, pM: media(pM), pMt: pM.reduce((s, x) => s + x, 0), nPM: pM.length, pR: media(pR), pRt: pR.reduce((s, x) => s + x, 0) };
+  };
+  const T = resumo(todos);
+  const libTxt = R => !temBnd ? '—' : `${nf(R.lib)}`, txtFut = R => Object.entries(R.datasF).sort((a, b) => a[1][0].a.lib - b[1][0].a.lib).map(([d, x]) => `${nf(x.length)} liberam em ${d}`).join('<br>');
+  const k = [
+    ['Animais', nf(T.n), `${nf(T.m)} machos · ${nf(T.f)} fêmeas${T.semSx ? ' · ' + nf(T.semSx) + ' sem sexo' : ''}`, '', tipT('Animais no cocho dos lotes marcados', [`${nf(sel.length)} lotes · ${nf(T.n)} animais (situação = Animal no trato na BD_Animais)`, `${nf(T.m)} machos · ${nf(T.f)} fêmeas`, 'Sexo = coluna Sx da BD_Animais'])],
+    ['Liberados hoje', temBnd ? `${nf(T.lib)} <small>animais</small>` : '—', temBnd ? `${pc(T.n ? T.lib / T.n : null)} · ${nf(T.nlib)} não liberados${T.fora ? ' · ' + nf(T.fora) + ' fora da BND' : ''}` : 'sem arquivo da BND', temBnd && T.nlib + T.fora ? 'alerta' : 'verde',
+      tipT(`Liberados para abate em ${fd(hoje)}`, temBnd ? [`<b>${nf(T.lib)} de ${nf(T.n)} animais</b> com Data Liberação Abate até hoje (BND)`, T.nlib ? `<span class=ta>⚠️ ${nf(T.nlib)} ainda não liberados:</span><br>${txtFut(T)}` : '✓ todos os animais da BND estão liberados', T.fora ? `<span class=ta>⚠️ ${nf(T.fora)} animais não estão no arquivo da BND (conferir o Sisbov na planilha)</span>` : '', '<span class=tn>Regra: Data Liberação Abate ≤ hoje · a conta muda sozinha a cada dia</span>'] : ['Salve o arquivo da certificadora na pasta TIP › BND e atualize a planilha'])],
+    ['Hilton', temBnd ? `${nf(T.hil)} <small>animais</small>` : '—', temBnd ? `${pc(T.n ? T.hil / T.n : null)} dos animais · Hilton = Sim na BND` : '—', '', ''],
+    ['Idade média hoje', `${nf(T.idade, 1)} <small>meses</small>`, T.idade != null ? `de ${nf(T.iMin, 1)} a ${nf(T.iMax, 1)} meses${T.semNasc ? ' · ' + nf(T.semNasc) + ' sem nascimento' : ''}` : '—', '',
+      tipT('Idade média hoje', [`Conta: hoje (${fd(hoje)}) − data de nascimento, animal por animal, em meses (÷ 30,44 dias)`, `Média de ${nf(T.n - T.semNasc)} animais com data de nascimento`, T.semNasc ? `<span class=ta>⚠️ ${nf(T.semNasc)} sem data de nascimento na BD</span>` : '', '<span class=tn>Muda sozinha a cada dia: não depende de lançar trato</span>'])],
+    ['Peso estimado · GMD meta', `${nf(T.pM, 1)} <small>kg</small>`, `total ${nf(T.pMt / 1000, 1)} t · GMD ${nf(metaPlanilha(), 2)} kg/dia`, '',
+      tipT('Peso médio estimado hoje · GMD meta', [`Conta: peso de entrada + GMD × dias desde a pesagem de entrada, animal por animal, até hoje (${fd(hoje)})`, `GMD meta: ${nf(metaPlanilha(), 2)} kg/dia (PARAMETROS; lote com meta própria usa a dele)`, `${nf(T.nPM)} animais com peso de entrada · total ${nf(T.pMt)} kg`, '<span class=tn>Estimativa: o animal só é pesado na entrada e no embarque</span>'])],
+    ['Peso estimado · GMD real', `${nf(T.pR, 1)} <small>kg</small>`, `total ${nf(T.pRt / 1000, 1)} t · GMD ${nf(gR, 2)} kg/dia`, '',
+      tipT('Peso médio estimado hoje · GMD real recente', [`Mesma conta, com o GMD real recente: <b>${nf(gR, 2)} kg/dia</b> (média dos abatidos nos últimos 90 dias)`, `Total ${nf(T.pRt)} kg`, `Diferença para o GMD meta: ${nf(T.pR - T.pM, 1)} kg por animal`])]
+  ];
+  $('#kpiNotas').innerHTML = singular(k.map(([r, v, d, c, t]) => `<div class="kpi ${c || ''}" ${t ? `data-tip="${t}"` : ''}><div class="rot">${r}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join(''));
+  ligarTips($('#kpiNotas'));
+  /* tabela por lote */
+  const linhas = sel.map(L => ({ L, R: resumo(doLote(L).map(info)) })).filter(x => x.R.n);
+  const cab = ['Lote', 'Animais', 'Machos', 'Fêmeas', 'Idade (meses)', ...FAIXAS_GTA.map(f => f.replace(' meses', ' m')), 'Liberados', 'Não liberados', 'Libera em', 'Hilton', 'Peso médio est. (kg)', 'Peso total est. (kg)'];
+  const cel = (R, lote) => [lote, nf(R.n), nf(R.m), nf(R.f), nf(R.idade, 1), ...R.fx.map(x => x ? nf(x) : '—'),
+    temBnd ? `<span class="lib">${nf(R.lib)}</span>` : '—', temBnd ? (R.nlib + R.fora ? `<span class="nlib">${nf(R.nlib + R.fora)}</span>` : '0') : '—', R.prox ? fd(R.prox) : '—', temBnd ? nf(R.hil) : '—', nf(R.pM, 1), nf(R.pMt)];
+  const dicaL = (x) => tipT(`${esc(x.L.lote)} · ${nf(x.R.n)} animais no cocho`, [`${nf(x.R.m)} machos · ${nf(x.R.f)} fêmeas · idade média ${nf(x.R.idade, 1)} meses (de ${nf(x.R.iMin, 1)} a ${nf(x.R.iMax, 1)})`,
+    temBnd ? `Liberados hoje: <b>${nf(x.R.lib)}</b>${x.R.nlib ? `<br><span class=ta>⚠️ não liberados:</span><br>${txtFut(x.R)}` : ''}${x.R.fora ? `<br><span class=ta>⚠️ ${nf(x.R.fora)} fora da BND</span>` : ''}` : '',
+    `Peso estimado hoje: ${nf(x.R.pM, 1)} kg (GMD meta ${nf(x.L.gmd, 2)}) · ${nf(x.R.pR, 1)} kg (GMD real ${nf(gR, 2)})`]);
+  $('#tabNotas').innerHTML = '<thead><tr>' + cab.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>' +
+    linhas.map(x => `<tr data-tip="${dicaL(x)}">` + cel(x.R, `<b>${esc(x.L.lote)}</b>`).map(v => `<td>${v}</td>`).join('') + '</tr>').join('') +
+    (linhas.length ? '<tr class="tot">' + cel(T, 'Total').map(v => `<td>${v}</td>`).join('') + '</tr>' : `<tr><td colspan="${cab.length}" class="vazio">Marque pelo menos um lote</td></tr>`) + '</tbody>';
+  ligarTips($('#tabNotas'));
+  ultimaTabelaNotas = { cols: cab.map((c, i) => ['c' + i, c]), linhas: [...linhas.map(x => [x.L.lote, x.R]), ['Total', T]].map(([l, R]) => { const v = [l, R.n, R.m, R.f, R.idade, ...R.fx, temBnd ? R.lib : '', temBnd ? R.nlib + R.fora : '', R.prox || '', temBnd ? R.hil : '', R.pM, R.pMt]; const o = {}; v.forEach((x, i) => o['c' + i] = x); return o; }) };
+  /* quadro da GTA */
+  document.querySelectorAll('#segGta button').forEach(b => b.classList.toggle('on', b.dataset.m === modoGta));
+  const base = modoGta === 'lib' && temBnd ? todos.filter(x => x.st === 'lib') : todos;
+  const gta = FAIXAS_GTA.map(f => { const g = base.filter(x => x.fx === f); return [f, g.filter(x => x.sx === 'M').length, g.filter(x => x.sx === 'F').length, g.length]; });
+  const semF = base.filter(x => x.fx == null).length;
+  $('#csGta').textContent = `faixa etária hoje (${fd(hoje)}) × sexo · ${modoGta === 'lib' && temBnd ? 'só os liberados para abate' : 'todos os animais no cocho'} dos lotes marcados` + (semF ? ` · ${nf(semF)} sem data de nascimento fora do quadro` : '');
+  $('#tabGta').innerHTML = '<thead><tr><th>Faixa etária</th><th>Machos</th><th>Fêmeas</th><th>Total</th></tr></thead><tbody>' + gta.map(r => `<tr><td><b>${r[0]}</b></td><td>${nf(r[1])}</td><td>${nf(r[2])}</td><td><b>${nf(r[3])}</b></td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td>${nf(gta.reduce((s, r) => s + r[1], 0))}</td><td>${nf(gta.reduce((s, r) => s + r[2], 0))}</td><td>${nf(gta.reduce((s, r) => s + r[3], 0))}</td></tr></tbody>`;
+  ultimaTabelaGta = { cols: [['f', 'Faixa etária'], ['m', 'Machos'], ['fe', 'Fêmeas'], ['t', 'Total']], linhas: gta.map(r => ({ f: r[0], m: r[1], fe: r[2], t: r[3] })) };
+}
+
 /* ---------- 7.13 Exportar CSV (abre no Excel, separador ;) ---------- */
 let ultimaTabelaAbate = null, ultimaTabelaLotes = null;
 function baixarCSV(t, nome) {
@@ -1979,9 +2123,9 @@ function render() {
     b.innerHTML = 'Estoque' + (al ? ' ⚠️' : ''); b.classList.toggle('alEst', al); b.classList.toggle('cr', cr);
     if (al) { b.dataset.tip = tipT(esc(st), [`${nf(E.dias, 1)} dias de estoque · mínimo ${nf(num(DADOS.params?.diasMin) || 3)} dias`, '<span class=tn>detalhes na aba Estoque</span>']); ligarTips(b.parentNode); } else delete b.dataset.tip; }
   renderFiltros();
-  ['abate', 'trato', 'lotes', 'tips', 'estoque'].forEach(x => $('#aba' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('esc', x !== aba));
+  ['abate', 'trato', 'lotes', 'tips', 'estoque', 'notas'].forEach(x => $('#aba' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('esc', x !== aba));
   $('#tipBar').classList.toggle('esc', aba !== 'tips');   // v1.4: TIPs para comparar suspensas junto com os filtros
-  if (aba === 'abate') renderAbate(); else if (aba === 'trato') renderTrato(); else if (aba === 'tips') renderTips(); else if (aba === 'estoque') renderEstoque(); else renderLotes();
+  if (aba === 'abate') renderAbate(); else if (aba === 'trato') renderTrato(); else if (aba === 'tips') renderTips(); else if (aba === 'estoque') renderEstoque(); else if (aba === 'notas') renderNotas(); else renderLotes();
 }
 
 /* ---------- 7.15 Eventos dos filtros, abas e botões ---------- */
@@ -2017,6 +2161,16 @@ $('#csvAbate').onclick = () => baixarCSV(ultimaTabelaAbate, 'TIP_resultado_abate
 $('#csvLotes').onclick = () => baixarCSV(ultimaTabelaLotes, 'TIP_lotes.csv');
 $('#csvTips').onclick = () => baixarCSV(ultimaTabelaTips, 'TIP_comparar_tips.csv');
 $('#csvMov').onclick = () => baixarCSV(ultimaTabelaMov, 'TIP_movimentos_estoque.csv');
+/* v1.9: dia do trato · guia Notas (duplo clique no logo) */
+$('#pDia').addEventListener('change', e => { diaSel = e.target.value ? new Date(e.target.value + 'T00:00:00Z') : null; if (diaSel && ULT && +diaSel === +ULT) diaSel = null; render(); });
+$('#diaReset').onclick = () => { diaSel = null; render(); };
+function irAba(a) { aba = a; document.querySelectorAll('.aba').forEach(x => x.classList.toggle('on', x.dataset.a === a)); render(); }
+$('#logo').addEventListener('dblclick', () => { const b = $('#btnNotas'), abrir = b.classList.contains('esc'); b.classList.toggle('esc', !abrir); irAba(abrir ? 'notas' : (aba === 'notas' ? 'abate' : aba)); });
+$('#nTodos').onclick = () => { notasSel = new Set(LOTES.filter(L => L.status === 'Ativo').map(L => L.lote)); render(); };
+$('#nLimpar').onclick = () => { notasSel = new Set(); render(); };
+ligarSeg('#segGta', m => modoGta = m);
+$('#csvNotas').onclick = () => baixarCSV(ultimaTabelaNotas, `TIP_notas_por_lote_${fd(hojeUTC()).replace(/\//g, '-')}.csv`);
+$('#csvGta').onclick = () => baixarCSV(ultimaTabelaGta, `TIP_quadro_GTA_${modoGta === 'lib' ? 'liberados' : 'todos'}_${fd(hojeUTC()).replace(/\//g, '-')}.csv`);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 200); });
 
 /* ---------- 7.16 Leitura automática do dados.js ----------
