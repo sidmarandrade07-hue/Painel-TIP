@@ -7,6 +7,7 @@
 <!--
   =====================================================================
   PAINEL TIP 2026 · versão 1.9 (01/12/2026) · guia Notas (duplo clique no logo) + BND + Consultar dia do trato
+  v1.9.1 (03/12/2026): sem a legenda "mostrando dd/mm" no Consultar dia do trato; cabeçalho "Gestão Pecuária · TIP"
   v1.8 (27/11/2026) · Comparar TIPs: + @ produzidas e eficiência biológica, − bags e @ por tonelada
   v1.7 FINAL (24/11/2026) · Status começa em Ativo ao abrir · singular "1 animal"
   v1.6.1 (24/11): quantidade de animais nas barras + período de abate corrigido
@@ -210,7 +211,7 @@
 <header>
   <div class="logo" id="logo" title="Jatobá"><img src="Logo.png" alt="Jatobá" onerror="this.style.display='none'"></div>
   <div class="titulos">
-    <div class="eyebrow">Gestão Pecuária · TIP 2026</div>
+    <div class="eyebrow">Gestão Pecuária · TIP</div>
     <h1>Painel TIP · Terminação Intensiva a Pasto</h1>
     <div class="subt">Trato, desempenho e resultado de abate — atualização automática a partir da Base Única</div>
   </div>
@@ -2015,7 +2016,7 @@ function diaUI(ult, ultLanc, consult, datas) {
   e.classList.toggle('alt', consult);
   const lanc = datas.some(d => +d === +ult);
   $('#diaTxt').innerHTML = !consult ? `<span class="tn">último dia lançado: ${fd(ultLanc)}</span>`
-    : lanc ? `<span class="tn">mostrando ${fd(ult)} · cartões, variação (Dia) e % PV · a projeção continua de hoje</span>`
+    : lanc ? ''   // v1.9.1: sem legenda (pedido do gestor); a data já está na caixa e nos rodapés dos cartões
     : `<span class="aviso">⚠️ sem trato lançado em ${fd(ult)}</span>`;
 }
 
