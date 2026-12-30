@@ -7,6 +7,7 @@
 <!--
   =====================================================================
   PAINEL TIP 2026 · versão 1.9 (01/12/2026) · guia Notas (duplo clique no logo) + BND + Consultar dia do trato
+  v1.9.4 (30/12/2026): linha vertical vermelha tracejada em cada domingo sem trato, com "dd/mm - Domingo"
   v1.9.3 (30/12/2026): ícone de domingo (trato 0 kg + "Domingo" na observação) nos gráficos de consumo e ração por cabeça; esse dia sai da média
   v1.9.2 (15/12/2026): ícone de chuva no gráfico Ração por cabeça (dia abaixo da média + "chuva" na observação do trato)
   v1.9.1 (03/12/2026): sem a legenda "mostrando dd/mm" no Consultar dia do trato; cabeçalho "Gestão Pecuária · TIP"
@@ -848,6 +849,11 @@ function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area =
   for (let v = 0; v <= mx + 1e-9; v += passo) { const y = Y(v); s += `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grade)"/><text x="${pl - 6}" y="${y + 4}" font-size="10" fill="#8a94a6" text-anchor="end">${fmtEixo ? fmtEixo(v) : fmt(v)}</text>`; }
   const pass = Math.max(1, Math.ceil(n / 8));
   pts.forEach((p, i) => { if (i % pass === 0 || i === n - 1) s += `<text x="${X(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#8a94a6">${fdc(p.d)}</text>`; });
+  /* v1.9.4: domingo sem trato = linha vertical vermelha tracejada + "dd/mm - Domingo" (rótulo some se encostar no anterior; a data fica na dica) */
+  let xRot = -1e9;
+  pts.forEach((p, i) => { if (!p.domingo) return; const x = X(i), dir = x > W - 90;
+    s += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${H - pb}" stroke="var(--vermelho)" stroke-width="1.4" stroke-dasharray="4 3" pointer-events="none"/>`;
+    if (Math.abs(x - xRot) >= 78) { s += `<text x="${x + (dir ? -4 : 4)}" y="${pt + 10}" font-size="10" font-weight="700" fill="var(--vermelho)" text-anchor="${dir ? 'end' : 'start'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${fdc(p.d)} - Domingo</text>`; xRot = x; } });
   if (barras) {
     const bw = Math.max(2, (W - pl - 10) / n - 2);
     pts.forEach((p, i) => { const y = Y(p.v), dt = `${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}`;
