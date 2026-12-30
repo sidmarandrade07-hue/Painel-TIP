@@ -7,6 +7,7 @@
 <!--
   =====================================================================
   PAINEL TIP 2026 · versão 1.9 (01/12/2026) · guia Notas (duplo clique no logo) + BND + Consultar dia do trato
+  v1.9.5 (30/12/2026): card "Consumo do lote" no Trato (só com lote filtrado) e coluna Consumo (kg) na aba Lotes e na Previsão por lote, sempre em kg (sem bag)
   v1.9.4 (30/12/2026): linha vertical vermelha tracejada em cada domingo sem trato, com "dd/mm - Domingo"
   v1.9.3 (30/12/2026): ícone de domingo (trato 0 kg + "Domingo" na observação) nos gráficos de consumo e ração por cabeça; esse dia sai da média
   v1.9.2 (15/12/2026): ícone de chuva no gráfico Ração por cabeça (dia abaixo da média + "chuva" na observação do trato)
@@ -101,7 +102,8 @@
   .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}
   .kpis.k7{grid-template-columns:repeat(7,1fr);gap:10px} .kpis.k8{grid-template-columns:repeat(8,1fr);gap:9px} .kpis.k5{grid-template-columns:repeat(5,1fr)}
   .kpis.k7 .kpi,.kpis.k8 .kpi{padding:10px 11px} .kpis.k7 .val,.kpis.k8 .val{font-size:22px} .kpis.k7 .det,.kpis.k8 .det{font-size:11px}
-  @media (max-width:1439px){.kpis.k8{grid-template-columns:repeat(4,1fr)}} @media (max-width:1300px){.kpis.k7{grid-template-columns:repeat(4,1fr)}}
+  .kpis.k9{grid-template-columns:repeat(9,1fr);gap:8px} .kpis.k9 .kpi{padding:10px 10px} .kpis.k9 .val{font-size:21px} .kpis.k9 .det{font-size:11px}
+  @media (max-width:1439px){.kpis.k8{grid-template-columns:repeat(4,1fr)} .kpis.k9{grid-template-columns:repeat(5,1fr)}} @media (max-width:1300px){.kpis.k7{grid-template-columns:repeat(4,1fr)}}
   .kpi{background:var(--card);border:1px solid var(--borda);border-left:5px solid var(--azul);border-radius:12px;padding:11px 14px;box-shadow:var(--sombra)}
   .kpi.verde{border-left-color:var(--verde)} .kpi.verde .val{color:var(--verde)}
   .kpi.alerta{border-left-color:var(--vermelho)} .kpi.alerta .val{color:var(--vermelho)}
@@ -559,13 +561,13 @@ const DESC = {
     enc: 'Data de encerramento (LOTES).', dias: 'Dias da entrada (LOTES) até o encerramento, ou até o último lançamento nos ativos.',
     cab: 'Cabeças na formação do lote (histórico, não muda).', bd: 'Animais que a BD_Animais diz que ainda estão no cocho.',
     pent: 'Peso médio de entrada usado nas contas (LOTES).', pproj: 'Peso de entrada + GMD estimado × dias de cocho.',
-    kg: 'Ração fornecida ao lote no período (LANCAR_TRATO), em kg.', bags: 'Ração ÷ peso da bag (PARAMETROS).',
+    kg: 'Consumo do lote: soma da ração fornecida ao lote (LANCAR_TRATO), em kg. Respeita o filtro de safra/período.',
     kcab: 'Ração ÷ soma dos animais lançados em cada dia (kg por cabeça por dia).', pv: 'Consumo em % do peso vivo projetado, média do período.',
     gmdE: 'GMD estimado = meta de ganho do lote (LOTES).', gmdR: 'GMD real = média do ganho no trato dos animais já abatidos do lote. Verde ≥ meta · vermelho < meta.',
     ab: 'Animais deste lote já abatidos.', psai: 'Peso médio de saída dos abatidos (kg).', rend: 'Rendimento médio dos abatidos (carcaça ÷ peso de saída).'
   },
   prev: {
-    lote: 'Lote ativo.', entrada: 'Data de entrada na LOTES.', dias: 'Dias da entrada até o último lançamento.', cab: 'Animais que a BD_Animais diz que estão no cocho. Pode ser diferente do último trato lançado.',
+    lote: 'Lote ativo.', kgC: 'Consumo do lote: ração total fornecida ao lote (LANCAR_TRATO) até o último lançamento, em kg.', entrada: 'Data de entrada na LOTES.', dias: 'Dias da entrada até o último lançamento.', cab: 'Animais que a BD_Animais diz que estão no cocho. Pode ser diferente do último trato lançado.',
     pent: 'Peso médio de entrada (LOTES).', gmd: 'Ganho de peso por dia usado na conta. Muda com o botão do gráfico Projeção: meta (estimado), real do lote ou real recente.',
     ganho: 'GMD usado × dias de cocho.', hoje: 'Peso de entrada + ganho até hoje.', futuro: 'Peso projetado no fim do horizonte escolhido no gráfico Projeção.',
     faltam: 'Quantos dias faltam para chegar ao peso-alvo do gráfico Projeção: (alvo − peso hoje) ÷ GMD. “No alvo” = já chegou.', dataAlvo: 'Data em que o lote atinge o peso-alvo pela projeção. Ordene por aqui para ver a fila de saída.'
@@ -1255,6 +1257,18 @@ function renderTrato() {
   const okL = new Set(lotesF.map(L => L.lote)), Ac = ANIMAIS.filter(a => a.noCocho && a.L && okL.has(a.L.lote) && a.dc != null), AcN = Ac.filter(a => !a.foraPad), foraC = Ac.length - AcN.length;
   const umLote = F.lote.size === 1 ? [...F.lote][0] : null, rodL = umLote ? rodapeLote(umLote, AcN.length ? AcN : null) : null;
   const tAt = TIPS.find(t => !t.fim), abertaHa = tAt && ULT ? Math.round((ULT - tAt.ini) / DIA) : null;
+  /* v1.9.5: CONSUMO DO LOTE · só aparece com lote filtrado · total em kg até o dia mostrado (sem bag, nem na dica) */
+  let cardLote = null;
+  if (F.lote.size) {
+    const TL = T.filter(t => F.lote.has(t.lote) && t.data <= ult), kgL = TL.reduce((s, t) => s + t.kg, 0), TLq = TL.filter(t => t.qtd > 0);
+    const adL = TLq.reduce((s, t) => s + t.qtd, 0), kcL = adL ? TLq.reduce((s, t) => s + t.kg, 0) / adL : null, diasL = new Set(TL.map(t => +t.data)).size;
+    const iniL = TL.reduce((m, t) => !m || t.data < m ? t.data : m, null), porL = Object.entries(agrupar(TL, t => t.lote)).map(([l, g]) => [l, g.reduce((s, t) => s + t.kg, 0)]).sort((a, b) => b[1] - a[1]);
+    const nL = F.lote.size;
+    cardLote = [nL > 1 ? 'Consumo dos lotes' : 'Consumo do lote', `${nf(kgL)} <small>kg</small>`, TL.length ? `desde ${fd(iniL)} · ${nf(diasL)} dias de trato` : 'sem trato lançado', '',
+      tipT(`${nL > 1 ? 'Consumo dos ' + nf(nL) + ' lotes filtrados' : 'Consumo do ' + esc([...F.lote][0])} até ${fd(ult)}`, [`<b>${nf(kgL)} kg de ração</b> em ${nf(diasL)} dias de trato lançados (${fd(iniL)} a ${fd(ult)})`,
+        `${nf(adL)} animal-dias · média de <b>${nf(kcL, 2)} kg/cab/dia</b>`, nL > 1 ? 'Por lote: ' + porL.map(([l, k]) => `${esc(l)} ${nf(k)} kg`).join(' · ') : '',
+        periodo !== 'todos' ? '<span class=tn>respeita o filtro de safra/período</span>' : '', '<span class=tn>Fonte: LANCAR_TRATO (soma do consumo de ração)</span>'])];
+  }
   const P = prontos(lotesF.filter(L => L.status === 'Ativo')), tRec = E.areceber != null ? E.areceber / 1000 : null;
   const kp = [
     ['Lotes ativos', nf(lotesAtivos), `${nf(new Set(U.map(t => t.lote)).size)} lançados em ${fd(ult)}`],
@@ -1264,6 +1278,7 @@ function renderTrato() {
         `Conta: último dia lançado (${fd(ULT)}) − pesagem de entrada de cada animal (dias reais)`, foraC ? `<span class=ta>⚠️ ${nf(foraC)} animais com mais de ${nf(DMAX)} dias (fora do padrão) não entram · ver aba Lotes</span>` : '',
         abertaHa != null ? `${esc(tAt.tip)} aberta desde ${fd(tAt.ini)} (${nf(abertaHa)} dias)` : '', rodL ? rodL.tip : '']), rodL ? rodL.txt : ''],
     ['Consumo do dia', `${nf(kgU)} <small>kg</small>`, `${nf(qU)} animais · ${fd(ult)}`, '', tipT('Consumo do dia', [`${nf(kgU)} kg = ${nf(kgU / saco, 2)} bags de ${nf(saco)} kg`, `${nf(new Set(U.map(t => t.lote)).size)} lotes lançados em ${fd(ult)}`])],
+    ...(cardLote ? [cardLote] : []),
     ['Ração por cabeça', `${nf(qU ? kgUq / qU : null, 2)} <small>kg/dia</small>`, consult ? `dia consultado (${fd(ult)})` : 'último dia lançado', '', tipT('Ração por cabeça', [`${nf(kgUq)} kg ÷ ${nf(qU)} animais = <b>${nf(qU ? kgUq / qU : null, 2)} kg/cab/dia</b>`])],
     ['% do peso vivo', pc(somaPV ? somaKgPV / somaPV : null, 2), 'sobre o peso projetado', 'verde'],
     [P.d2 ? `Chegam a ${nf(pesoAlvo)} kg` : `Prontos (${nf(pesoAlvo)} kg)`, `${nf(P.n)} <small>animais</small>`, P.d2 ? `${P.d1 ? 'entre ' + fdc(P.d1) + ' e ' : 'até '}${fd(P.d2)} · ${nf(P.nLotes)} lotes · GMD ${nf(gmdDeL(null), 2)}` : `já atingiram hoje · preencha o período para projetar`, '',
@@ -1273,6 +1288,7 @@ function renderTrato() {
     ['Estoque de ração', `${nf(E.kg)} <small>kg</small>`, `${nf(E.dias, 1)} dias · ${esc(sit || '—')}${tRec ? ` · +${nf(tRec, 1)} t a receber` : ''}`, /PEDIR|SEM|URG/i.test(sit) ? 'alerta' : '',
       tipT('Estoque de ração', [`${nf(E.kg)} kg = ${nf((E.kg || 0) / saco, 2)} bags de ${nf(saco)} kg`, `${nf(E.dias, 1)} dias de estoque · situação ${esc(sit || '—')}`, E.areceber != null ? `A receber: ${nf(E.areceber)} kg` : '', '<span class=tn>detalhes na aba Estoque</span>'])]
   ];
+  $('#kpiTrato').className = 'kpis ' + (kp.length > 8 ? 'k9' : 'k8');
   $('#kpiTrato').innerHTML = singular(kp.map(([r, v, d, c, t, rod, id]) => `<div class="kpi ${c || ''}" ${id ? `id="kpi_${id}" style="cursor:pointer"` : ''} ${t ? `data-tip="${t}"` : ''}><div class="rot">${r}</div><div class="val">${v}</div><div class="det">${d}</div>${rod ? `<div class="rod">${rod}</div>` : ''}</div>`).join(''));
   ligarTips($('#kpiTrato'));
   const kpr = $('#kpi_prontos'); if (kpr) kpr.onclick = () => { esconderTip(); const ls = Object.keys(P.porLote); F.lote.clear(); ls.forEach(l => F.lote.add(l)); render(); };
@@ -1504,21 +1520,23 @@ let ultimaTabelaPrev = null;
 function renderPrevisao(lotes, ult, fimH, gmdDe, P) {
   const colPeso = premD2 ? `Peso em ${fdc(fimH)}` : 'Peso em +60 d', colPr = premD2 ? (P && P.d1 ? `Prontos entre ${fdc(P.d1)} e ${fdc(premD2)}` : `Prontos até ${fdc(premD2)}`) : 'Prontos hoje';
   $('#csPrev').textContent = `Lotes ativos · peso em ${fd(ult)} (último lançamento) e em ${fd(fimH)} · alvo ${nf(pesoAlvo)} kg · ${gmdProj === 'real' ? 'GMD real recente' : 'GMD meta'} · a soma de "${colPr}" é o cartão`;
+  const Tc = filtrarTrato();   // v1.9.5: consumo do lote (kg) até o último lançamento
   const linhas = lotes.map(L => {
+    const kgC = Tc.filter(t => t.lote === L.lote && t.data <= ult).reduce((s, t) => s + t.kg, 0);
     const R = realLote(L), g = gmdDe(L), hoje = R.pent + g * (ult - R.ent) / DIA, futuro = R.pent + g * (fimH - R.ent) / DIA;
     const faltam = g > 0 ? (pesoAlvo - hoje) / g : null, dataAlvo = faltam == null ? null : new Date(+ult + Math.max(0, Math.ceil(faltam)) * DIA);
     const dd = Math.round((ult - R.ent) / DIA), pf = perfilLote(L), rod = rodapeLote(L.lote), pr = P ? (P.porLote[L.lote] || 0) : null;
-    const _tip = tipT(`${esc(L.lote)} · previsão`, [pf ? pf.txt : '', `Entrada real (pesagem): ${fd(R.ent)} · ${nf(R.pent, 1)} kg · ${nf(dd)} dias de cocho${R.difLotes > 30 ? ` · na LOTES: ${fd(L.entrada)}` : ''}`, linhaAnimais(L),
+    const _tip = tipT(`${esc(L.lote)} · previsão`, [pf ? pf.txt : '', `Entrada real (pesagem): ${fd(R.ent)} · ${nf(R.pent, 1)} kg · ${nf(dd)} dias de cocho${R.difLotes > 30 ? ` · na LOTES: ${fd(L.entrada)}` : ''}`, linhaAnimais(L), `Consumo do lote: <b>${nf(kgC)} kg</b> de ração até ${fd(ult)}`,
       R.nFora ? `<span class=ta>⚠️ ${nf(R.nFora)} animais fora do padrão (> ${nf(DMAX)} dias) fora da conta · ver aba Lotes</span>` : '', linhaGmdUsado(L, g),
       `Ganho até hoje: +${nf(hoje - R.pent, 1)} kg → <b>peso hoje: ${nf(hoje, 1)} kg</b>`, `Em ${fd(fimH)}: <b>${nf(futuro, 1)} kg</b>`,
       txtAlvo(L, ult, g, 'Peso médio do lote'), pr != null ? `${colPr}: <b>${nf(pr)} animais</b> (conta animal por animal)` : '', rod ? rod.tip : '', '<span class=tn>clique para filtrar o painel por este lote</span>']);
-    return { ordem: L.ordem, lote: L.lote + (rod ? ' ↻' : ''), _k: L.lote, entrada: R.ent, dias: dd, cab: R.nCocho, fora: R.nFora, pent: R.pent, gmd: g, hoje, futuro, faltam: faltam == null ? null : Math.max(0, Math.ceil(faltam)), dataAlvo, ganho: hoje - R.pent, prontos: pr, _tip, _verde: premD2 && pr > 0 };
+    return { ordem: L.ordem, lote: L.lote + (rod ? ' ↻' : ''), _k: L.lote, entrada: R.ent, dias: dd, cab: R.nCocho, kgC, fora: R.nFora, pent: R.pent, gmd: g, hoje, futuro, faltam: faltam == null ? null : Math.max(0, Math.ceil(faltam)), dataAlvo, ganho: hoje - R.pent, prontos: pr, _tip, _verde: premD2 && pr > 0 };
   });
-  const cols = [['lote', 'Lote'], ['entrada', 'Entrada'], ['dias', 'Dias cocho'], ['cab', 'Animais'], ['pent', 'Peso entrada'], ['gmd', 'GMD usado'], ['ganho', 'Ganho até hoje'], ['hoje', 'Peso hoje'], ['futuro', colPeso], ['faltam', 'Dias p/ alvo'], ['dataAlvo', 'Data no alvo'], ['prontos', colPr]];
-  const fmtC = { entrada: fd, dias: v => nf(v), cab: v => nf(v), pent: v => nf(v, 1), gmd: v => nf(v, 2), ganho: v => '+' + nf(v, 1) + ' kg', hoje: v => nf(v, 1), futuro: v => `<b>${nf(v, 1)}</b>`, faltam: v => v === 0 ? '<span class="pos">no alvo</span>' : nf(v), dataAlvo: v => v ? fd(v) : '—', lote: v => `<b>${esc(v)}</b>`, prontos: v => v ? `<b>${nf(v)}</b>` : '0' };
+  const cols = [['lote', 'Lote'], ['entrada', 'Entrada'], ['dias', 'Dias cocho'], ['cab', 'Animais'], ['kgC', 'Consumo (kg)'], ['pent', 'Peso entrada'], ['gmd', 'GMD usado'], ['ganho', 'Ganho até hoje'], ['hoje', 'Peso hoje'], ['futuro', colPeso], ['faltam', 'Dias p/ alvo'], ['dataAlvo', 'Data no alvo'], ['prontos', colPr]];
+  const fmtC = { entrada: fd, dias: v => nf(v), cab: v => nf(v), kgC: v => nf(v), pent: v => nf(v, 1), gmd: v => nf(v, 2), ganho: v => '+' + nf(v, 1) + ' kg', hoje: v => nf(v, 1), futuro: v => `<b>${nf(v, 1)}</b>`, faltam: v => v === 0 ? '<span class="pos">no alvo</span>' : nf(v), dataAlvo: v => v ? fd(v) : '—', lote: v => `<b>${esc(v)}</b>`, prontos: v => v ? `<b>${nf(v)}</b>` : '0' };
   linhas.forEach(l => { if (l.fora) l._cabTxt = true; });
   fmtC.cab = (v) => nf(v);
-  tabela($('#tabPrev'), cols, linhas, fmtC, 'prev', P && linhas.length ? { prontos: linhas.reduce((s, l) => s + (l.prontos || 0), 0), cab: linhas.reduce((s, l) => s + (l.cab || 0), 0) } : null);
+  tabela($('#tabPrev'), cols, linhas, fmtC, 'prev', P && linhas.length ? { prontos: linhas.reduce((s, l) => s + (l.prontos || 0), 0), cab: linhas.reduce((s, l) => s + (l.cab || 0), 0), kgC: linhas.reduce((s, l) => s + (l.kgC || 0), 0) } : null);
   $('#tabPrev').querySelectorAll('tr.lin').forEach(tr => { const l = linhas.find(x => x._k === tr.dataset.l); if (l && l._verde) tr.style.background = '#eef8f1'; if (l && l.fora) { const td = tr.children[3]; if (td) td.innerHTML += ' ⚠️'; } });
   const nomeCsv = `TIP_previsao_${gmdProj === 'real' ? 'GMDreal' : 'GMDmeta'}${nf(gmdDe(lotes[0] || null) || metaAtual(), 2)}_alvo${pesoAlvo}${premD2 ? '_ate' + fdc(premD2).replace('/', '-') : ''}.csv`;
   ultimaTabelaPrev = { cols, linhas, nome: nomeCsv };
@@ -1548,20 +1566,20 @@ function renderLotes() {
           `Entrada real (pesagem): ${fd(Re && Re.ent)}${Re && Re.difLotes > 30 ? ` · na LOTES: ${fd(L.entrada)}` : ''}${L.enc ? ' · encerramento ' + fd(L.enc) : ''} · <b>${nf(dias)} dias de cocho</b>`,
           `Cabeças na formação: ${nf(L.cab)} · ${L.status === 'Ativo' ? linhaAnimais(L) : 'no cocho (BD): ' + nf(L.bdTrato)}`,
           Re && Re.nFora ? `<span class=ta>⚠️ ${nf(Re.nFora)} animais fora do padrão (> ${nf(DMAX)} dias) · ver o bloco acima</span>` : '',
-          `Ração no período: <b>${nf(kg)} kg</b> (${nf(kg / saco, 2)} bags de ${nf(saco)} kg) · ${nf(qd ? Rq.reduce((s, t) => s + t.kg, 0) / qd : null, 2)} kg/cab/dia · ${pc(sPV ? sKg / sPV : null)} do peso vivo`,
+          `Consumo do lote: <b>${nf(kg)} kg</b> de ração · ${nf(qd ? Rq.reduce((s, t) => s + t.kg, 0) / qd : null, 2)} kg/cab/dia · ${pc(sPV ? sKg / sPV : null)} do peso vivo`,
           `GMD: meta ${nf(L.gmd, 2)} kg/dia${L.gmdProprio ? ' (própria do lote)' : ' (PARAMETROS)'} · real ${gR ? `<b>${nf(gR, 2)} kg/dia</b> = ${gr(gR)} (${nf(ab.length)} animais abatidos)` : 'sem abatidos ainda'}`,
           ab.length ? `Abatidos: ${nf(ab.length)} · peso de saída ${nf(media(ab.map(a => a.pv)), 1)} kg · rendimento ${pc(media(ab.map(a => a.rend)))}` : '',
           rod ? rod.tip : '', '<span class=tn>clique para filtrar o painel por este lote</span>'])
     };
   });
-  const todas = [['lote', 'Lote'], ['status', 'Status'], ['tip', 'TIP'], ['dieta', 'Dieta'], ['entrada', 'Entrada'], ['enc', 'Encerr.'], ['dias', 'Dias cocho'], ['cab', 'Cab. form.'], ['bd', 'No trato'], ['pent', 'Peso entrada'], ['pproj', 'Peso projetado'], ['kg', 'Ração (kg)'], ['bags', 'Bags'], ['kcab', 'Kg/cab/dia'], ['pv', '% PV'], ['gmdE', 'GMD meta'], ['gmdR', 'GMD real'], ['ab', 'Abatidos'], ['psai', 'Peso saída'], ['rend', 'Rendimento']];
-  const resumo = ['lote', 'status', 'tip', 'entrada', 'dias', 'bd', 'pent', 'pproj', 'kcab', 'gmdR', 'ab'];
+  const todas = [['lote', 'Lote'], ['status', 'Status'], ['tip', 'TIP'], ['dieta', 'Dieta'], ['entrada', 'Entrada'], ['enc', 'Encerr.'], ['dias', 'Dias cocho'], ['cab', 'Cab. form.'], ['bd', 'No trato'], ['kg', 'Consumo (kg)'], ['pent', 'Peso entrada'], ['pproj', 'Peso projetado'], ['kcab', 'Kg/cab/dia'], ['pv', '% PV'], ['gmdE', 'GMD meta'], ['gmdR', 'GMD real'], ['ab', 'Abatidos'], ['psai', 'Peso saída'], ['rend', 'Rendimento']];
+  const resumo = ['lote', 'status', 'tip', 'entrada', 'dias', 'bd', 'kg', 'pent', 'pproj', 'kcab', 'gmdR', 'ab'];
   const cols = modoLotes === 'resumo' ? todas.filter(([c]) => resumo.includes(c)) : todas;
   document.querySelectorAll('#segColLotes button').forEach(b => b.classList.toggle('on', b.dataset.m === modoLotes));
   const fmtC = { entrada: fd, enc: fd, dias: v => nf(v), cab: v => nf(v), bd: v => nf(v), pent: v => nf(v, 1), pproj: v => nf(v, 1), kg: v => nf(v), bags: v => nf(v, 2), kcab: v => nf(v, 2), pv: v => pc(v), gmdE: v => nf(v, 2), gmdR: v => v == null ? '—' : `<span class="${v >= metaPlanilha() ? 'pos' : 'neg'}">${nf(v, 2)}</span>`, ab: v => v ? nf(v) : '—', psai: v => nf(v, 1), rend: v => pc(v), status: v => `<span class="tagS ${v}">${v}</span>`, lote: v => `<b>${esc(v)}</b>` };
   tabela($('#tabLotes'), cols, linhas, fmtC, 'lotes', null);
   ultimaTabelaLotes = { cols: todas, linhas };
-  $('#notaLotes').textContent = `Entrada e dias = pesagem real dos animais (não a data da LOTES) · peso projetado = peso de entrada + GMD meta (${nf(metaPlanilha(), 2)} kg/dia, PARAMETROS) × dias · GMD real = média dos abatidos do lote (sem os fora do padrão) · ↻ = lote reagrupado/sobras · ⚠️ = tem animais fora do padrão. Bags = ração ÷ ${nf(saco)} kg. "Resumo" mostra as colunas principais; "Completo" mostra todas.`;
+  $('#notaLotes').textContent = `Entrada e dias = pesagem real dos animais (não a data da LOTES) · peso projetado = peso de entrada + GMD meta (${nf(metaPlanilha(), 2)} kg/dia, PARAMETROS) × dias · GMD real = média dos abatidos do lote (sem os fora do padrão) · ↻ = lote reagrupado/sobras · ⚠️ = tem animais fora do padrão. Consumo = ração total do lote em kg. "Resumo" mostra as colunas principais; "Completo" mostra todas.`;
 }
 /* v1.6: bloco "Fora do padrão" (> P_DiasMaxCocho dias de cocho) — uma linha por lote, com a explicação (Observações da LOTES) */
 let ultimaTabelaFora = null;
