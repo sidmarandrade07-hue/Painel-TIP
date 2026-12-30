@@ -7,6 +7,7 @@
 <!--
   =====================================================================
   PAINEL TIP 2026 · versão 1.9 (01/12/2026) · guia Notas (duplo clique no logo) + BND + Consultar dia do trato
+  v1.9.3 (30/12/2026): ícone de domingo (trato 0 kg + "Domingo" na observação) nos gráficos de consumo e ração por cabeça; esse dia sai da média
   v1.9.2 (15/12/2026): ícone de chuva no gráfico Ração por cabeça (dia abaixo da média + "chuva" na observação do trato)
   v1.9.1 (03/12/2026): sem a legenda "mostrando dd/mm" no Consultar dia do trato; cabeçalho "Gestão Pecuária · TIP"
   v1.8 (27/11/2026) · Comparar TIPs: + @ produzidas e eficiência biológica, − bags e @ por tonelada
@@ -831,11 +832,17 @@ function iconeChuva(x, y, cor) {
     `<path d="M-6.5,1.5 a3.2,3.2 0 0 1 0.6,-6.3 a4.6,4.6 0 0 1 8.8,-0.9 a3.4,3.4 0 0 1 4.1,3.6 a3.2,3.2 0 0 1 -2.4,3.6 z" fill="#dbe4f1" stroke="${cor}" stroke-width="1.5" stroke-linejoin="round"/>` +
     `<path d="M-3.5,4.5 l-1,3 M0.5,4.5 l-1,3 M4.5,4.5 l-1,3" stroke="#2f7fd6" stroke-width="1.6" stroke-linecap="round"/></g>`;
 }
+/* v1.9.3: ícone de domingo (calendário com "D") */
+function iconeDomingo(x, y, cor) {
+  return `<g transform="translate(${x},${y})" pointer-events="none"><circle r="10.5" fill="#fff" opacity=".92"/>` +
+    `<rect x="-7" y="-6.5" width="14" height="13" rx="2" fill="#fff" stroke="${cor}" stroke-width="1.4"/><path d="M-7,-4.5 a2,2 0 0 1 2,-2 h10 a2,2 0 0 1 2,2 v1.5 h-14 z" fill="var(--vermelho)"/>` +
+    `<path d="M-3.5,-8 v3 M3.5,-8 v3" stroke="${cor}" stroke-width="1.4" stroke-linecap="round"/><text y="5.2" font-size="7.5" font-weight="800" text-anchor="middle" fill="${cor}">D</text></g>`;
+}
 /* Linha / área no tempo */
 function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area = true, refTxt, altura = 240, barras = false, marca = null, chuva = false } = {}) {
   if (pts.length < 2) return vazio(el, pts.length ? 'Só 1 dia no período' : undefined);
   const W = 640, H = altura, pl = 48, pb = 26, pt = 14, n = pts.length;
-  const vals = pts.map(p => p.v), bruto = Math.max(...vals) * 1.1 || 1, passo = passoBonito(bruto / 4), mx = passo * Math.ceil(bruto / passo), mn = 0;
+  const vals = pts.map(p => p.v), valsM = pts.filter(p => !p.domingo).map(p => p.v), bruto = Math.max(...vals) * 1.1 || 1, passo = passoBonito(bruto / 4), mx = passo * Math.ceil(bruto / passo), mn = 0;
   const X = i => pl + (W - pl - 10) * i / (n - 1), Y = v => H - pb - (H - pb - pt) * (v - mn) / (mx - mn || 1);
   let s = `<svg viewBox="0 0 ${W} ${H}">`;
   for (let v = 0; v <= mx + 1e-9; v += passo) { const y = Y(v); s += `<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grade)"/><text x="${pl - 6}" y="${y + 4}" font-size="10" fill="#8a94a6" text-anchor="end">${fmtEixo ? fmtEixo(v) : fmt(v)}</text>`; }
@@ -843,17 +850,20 @@ function linha(el, pts, { fmt = v => nf(v), fmtEixo, cor = 'var(--azul)', area =
   pts.forEach((p, i) => { if (i % pass === 0 || i === n - 1) s += `<text x="${X(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#8a94a6">${fdc(p.d)}</text>`; });
   if (barras) {
     const bw = Math.max(2, (W - pl - 10) / n - 2);
-    pts.forEach((p, i) => { const y = Y(p.v); s += `<rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${H - pb - y}" fill="${cor}" opacity=".85" data-tip="${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}"/>`; });
+    pts.forEach((p, i) => { const y = Y(p.v), dt = `${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}`;
+      if (p.domingo) { s += iconeDomingo(X(i), H - pb - 11, 'var(--marinho)') + `<rect x="${X(i) - Math.max(bw, 10) / 2}" y="${pt}" width="${Math.max(bw, 10)}" height="${H - pb - pt}" fill="transparent" data-tip="${dt}"/>`; return; }   // v1.9.3
+      s += `<rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${H - pb - y}" fill="${cor}" opacity=".85" data-tip="${dt}"/>`; });
   } else {
-    const poly = pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(' ');
-    if (area) s += `<polygon points="${X(0)},${H - pb} ${poly} ${X(n - 1)},${H - pb}" fill="var(--azul4)" opacity=".7"/>`;
+    /* v1.9.3: domingo sem trato não entra na linha nem na área (a linha liga os dias de trato) */
+    const ixL = pts.map((p, i) => i).filter(i => !pts[i].domingo), poly = ixL.map(i => `${X(i)},${Y(pts[i].v)}`).join(' ');
+    if (area && ixL.length) s += `<polygon points="${X(ixL[0])},${H - pb} ${poly} ${X(ixL[ixL.length - 1])},${H - pb}" fill="var(--azul4)" opacity=".7"/>`;
     s += `<polyline points="${poly}" fill="none" stroke="${cor}" stroke-width="2.3"/>`;
-    const mP = media(vals);   // v1.9.2: dia abaixo da média com "chuva" na observação → ícone de chuva no lugar da bolinha
-    pts.forEach((p, i) => s += (chuva && p.chuva && p.v < mP ? iconeChuva(X(i), Y(p.v), cor) : `<circle cx="${X(i)}" cy="${Y(p.v)}" r="2.6" fill="${cor}" pointer-events="none"/>`) + `<circle cx="${X(i)}" cy="${Y(p.v)}" r="11" fill="transparent" data-tip="${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}"/>`);
-    s += `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="6" fill="${cor}" pointer-events="none"/>`;
+    const mP = media(valsM);   // v1.9.2: dia abaixo da média com "chuva" na observação → ícone de chuva no lugar da bolinha
+    pts.forEach((p, i) => s += (p.domingo ? iconeDomingo(X(i), Y(0) - 11, 'var(--marinho)') : chuva && p.chuva && p.v < mP ? iconeChuva(X(i), Y(p.v), cor) : `<circle cx="${X(i)}" cy="${Y(p.v)}" r="2.6" fill="${cor}" pointer-events="none"/>`) + `<circle cx="${X(i)}" cy="${Y(p.v)}" r="11" fill="transparent" data-tip="${fd(p.d)}<br><b>${fmt(p.v)}</b>${p.extra || ''}"/>`);
+    if (!pts[n - 1].domingo) s += `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="6" fill="${cor}" pointer-events="none"/>`;
   }
   if (marca) { const im = pts.findIndex(p => +p.d === +marca); if (im >= 0) s += `<line x1="${X(im)}" x2="${X(im)}" y1="${pt}" y2="${H - pb}" stroke="var(--marinho)" stroke-width="1.4" stroke-dasharray="3 3"/><text x="${X(im) + (im > n * .8 ? -4 : 4)}" y="${pt + 9}" font-size="10" font-weight="700" fill="var(--marinho)" text-anchor="${im > n * .8 ? 'end' : 'start'}" stroke="#fff" stroke-width="3" paint-order="stroke">dia consultado ${fdc(marca)}</text>`; }
-  const m = media(vals), ym = Y(m);
+  const m = media(valsM), ym = Y(m);   // v1.9.3: média sem os domingos sem trato
   s += `<line x1="${pl}" x2="${W}" y1="${ym}" y2="${ym}" stroke="var(--ambar)" stroke-dasharray="6 4" stroke-width="1.6"/><text x="${W - 4}" y="${ym - 6}" font-size="10.5" font-weight="700" fill="var(--ambar)" text-anchor="end" stroke="#fff" stroke-width="3" paint-order="stroke">média ${fmt(m)}${refTxt || ''}</text>`;
   el.innerHTML = singular(s + '</svg>'); ligarTips(el);
 }
@@ -1263,13 +1273,21 @@ function renderTrato() {
   $('#premFrase').textContent = '→ ' + fraseProntos(P);
 
   /* --- Consumo total por dia (barras) e kg/cab/dia (linha) --- */
-  const porDia = datas.map(d => { const R = doDia(d), Rq = R.filter(t => t.qtd > 0); const q = Rq.reduce((s, t) => s + t.qtd, 0); return { d, kg: R.reduce((s, t) => s + t.kg, 0), kc: q ? Rq.reduce((s, t) => s + t.kg, 0) / q : null, q }; });
+  /* v1.9.3: domingo = consumo 0 kg no dia (lotes filtrados) e "domingo" na observação de algum lote · sai da média e vira ícone */
+  const ehDom = t => /domingo/i.test(t.obs || '');
+  const porDia = datas.map(d => { const R = doDia(d), Rq = R.filter(t => t.qtd > 0); const q = Rq.reduce((s, t) => s + t.qtd, 0), kg = R.reduce((s, t) => s + t.kg, 0);
+    const Rd = R.filter(ehDom), domingo = kg === 0 && Rd.length > 0;
+    const extraDom = domingo ? `<br>📅 <b>Domingo · sem trato em ${nf(new Set(Rd.map(t => t.lote)).size)} de ${nf(new Set(R.map(t => t.lote)).size)} lotes</b><br>Observação: ${Object.entries(agrupar(Rd, t => t.obs)).map(([o, g]) => `“${esc(o)}”${g.length > 1 ? ' (' + nf(g.length) + ' lotes)' : ''}`).join(' · ')}<br><span class=tn>fora da média do período</span>` : '';
+    return { d, kg, kc: q ? Rq.reduce((s, t) => s + t.kg, 0) / q : null, q, domingo, extraDom }; });
+  const nDom = porDia.filter(p => p.domingo).length, txtDom = nDom ? ` · 📅 = domingo sem trato, fora da média (${nf(nDom)} ${nDom > 1 ? 'dias' : 'dia'})` : '';
   $('#csKgDia').textContent = `kg fornecidos · soma dos lotes filtrados · bags na dica (1 bag = ${nf(saco)} kg)`;
-  linha($('#chKgDia'), porDia.map(p => ({ d: p.d, v: p.kg, extra: `<br>${nf(p.kg / saco, 2)} bags de ${nf(saco)} kg · ${nf(p.q)} animais` })), { fmt: v => nf(v) + ' kg', fmtEixo: v => nf(v), barras: true, marca: consult ? ult : null });
+  $('#csKgDia').textContent += txtDom;
+  linha($('#chKgDia'), porDia.map(p => ({ d: p.d, v: p.kg, domingo: p.domingo, extra: p.domingo ? p.extraDom : `<br>${nf(p.kg / saco, 2)} bags de ${nf(saco)} kg · ${nf(p.q)} animais` })), { fmt: v => nf(v) + ' kg', fmtEixo: v => nf(v), barras: true, marca: consult ? ult : null });
   /* v1.9.2: chuva = observação do trato contém "chuva" (maiúscula/minúscula e espaços não importam) */
-  const ptsKc = porDia.filter(p => p.kc != null), mKc = media(ptsKc.map(p => p.kc)), ehChuva = t => /chuva/i.test(t.obs || '');
+  const ptsKc = porDia.filter(p => p.kc != null || p.domingo), mKc = media(ptsKc.filter(p => !p.domingo).map(p => p.kc)), ehChuva = t => /chuva/i.test(t.obs || '');
   let nIcones = 0;
   const ptsCab = ptsKc.map(p => {
+    if (p.domingo) return { d: p.d, v: 0, domingo: true, extra: p.extraDom };
     const R = doDia(p.d), Rc = R.filter(ehChuva); if (!Rc.length) return { d: p.d, v: p.kc };
     const nL = new Set(R.map(t => t.lote)).size, lotesC = [...new Set(Rc.map(t => t.lote))], abaixo = p.kc < mKc; if (abaixo) nIcones++;
     const obsC = Object.entries(agrupar(Rc, t => t.obs)).map(([o, g]) => `“${esc(o)}”${g.length > 1 ? ' (' + nf(g.length) + ' lotes)' : ''}`).join(' · ');
@@ -1277,7 +1295,7 @@ function renderTrato() {
       `<br>${abaixo ? '<span class=ta>abaixo da média do período</span>' : '<span class=tn>acima da média: fica como bolinha</span>'}` +
       `<br>Lotes: ${lotesC.slice(0, 14).map(esc).join(', ')}${lotesC.length > 14 ? '…' : ''}<br>Observação: ${obsC}` };
   });
-  $('#csKgCab').textContent = 'kg/cab/dia · linha tracejada = média do período' + (nIcones ? ` · ☔ = dia abaixo da média com chuva na observação do trato (${nf(nIcones)} ${nIcones > 1 ? 'dias' : 'dia'})` : '');
+  $('#csKgCab').textContent = 'kg/cab/dia · linha tracejada = média do período' + (nIcones ? ` · ☔ = dia abaixo da média com chuva na observação do trato (${nf(nIcones)} ${nIcones > 1 ? 'dias' : 'dia'})` : '') + txtDom;
   linha($('#chKgCab'), ptsCab, { fmt: v => nf(v, 2), fmtEixo: v => nf(v, 1), refTxt: ' kg/cab', marca: consult ? ult : null, chuva: true });
 
   /* --- Variação de consumo por lote · v1.6: verde até ±tol, vermelho acima (alta ou queda), adaptação listrada --- */
